@@ -138,3 +138,7 @@ CMD ["node", "server.js"]
 ## License
 
 MIT — orbital elements from CelesTrak (public domain), satellite.js (MIT)
+
+## Tags
+
+`astronomy`, `satellite`, `satellite-tracking`, `sgp4`, `nextjs`, `orbital-mechanics`, `typescript`, `threejs`
