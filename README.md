@@ -1,140 +1,38 @@
-# OrbitWatch — Satellite Pass Predictor
+# OrbitWatch Offline
 
-Predict when satellites (ISS, Tiangong, Hubble, etc.) fly over your location. Live orbital elements, SGP4 propagation, sky charts, and a 3D globe — all in the browser.
+OrbitWatch estimates when a few satellites may pass over a location. It uses one HTML page and a Python server, with no installed packages or internet connection required.
 
-## Features
+## Run it
 
-- **Pass Predictions** — AOS/LOS/TCA times, max elevation, azimuth, range, duration
-- **Visibility Classification** — Naked-eye (dark sky + sunlit), twilight, daylight, eclipsed
-- **3D Globe** — Real-time satellite positions (Three.js + SGP4), day/night shader, ground tracks, orbit ellipses
-- **Sky Charts** — Polar azimuth/elevation plots with scrubbable timeline
-- **Live TLE Data** — Fetched from CelesTrak via ReTLEctor mirror (3h cache), with bundled snapshot fallback
-- **Location Search** — City geocoding (Open-Meteo) + presets + manual entry
-- **Client-Side Propagation** — Globe runs at 60fps without React re-renders
-
-## Stack
-
-- **Framework**: Next.js 16 (App Router) + React 19 + TypeScript
-- **Runtime**: Node.js (npm)
-- **Styling**: Tailwind CSS 4 + Radix UI primitives
-- **3D**: Three.js (r187) + custom shaders
-- **Orbital**: satellite.js (SGP4/SDP4)
-- **State**: Zustand (persisted)
-- **Data Fetching**: TanStack Query
-- **DB**: Prisma + SQLite (User/Post models for future auth)
-
-## Getting Started
+Install Python 3, then start the local server:
 
 ```bash
-# Install dependencies
-npm install
-
-# Generate Prisma client
-npm run db:generate
-
-# Start dev server
-npm run dev
+python3 server.py
 ```
 
-Open http://localhost:3000
+Open http://127.0.0.1:8000. If you started the server in Terminal, stop it with Ctrl+C.
 
-## Scripts
+## Troubleshooting
 
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start dev server on port 3000 |
-| `npm run build` | Production build (standalone output) |
-| `npm start` | Run production server |
-| `npm run lint` | ESLint |
-| `npm run db:push` | Push schema to SQLite |
-| `npm run db:generate` | Generate Prisma client |
-| `npm run db:migrate` | Run migrations |
+If `python3 server.py` says port 8000 is already in use, OrbitWatch may already be running through FreeMilk Run. Open http://127.0.0.1:8000 instead of starting another copy. If that page is not OrbitWatch, stop the other program using port 8000 or change `PORT` in `server.py`.
 
-## Architecture
+## What it can do
 
-```
-src/
-├── app/
-│   ├── api/
-│   │   ├── passes/       # POST — predict passes for observer + satellites
-│   │   ├── tle/          # GET — raw TLE lines for globe (client-side SGP4)
-│   │   ├── satellites/   # GET — satellite groups or single NORAD lookup
-│   │   └── geocode/      # GET — city search
-│   ├── page.tsx          # Main UI (sidebar + results/globe tabs)
-│   └── layout.tsx        # Root layout, fonts, providers
-├── components/
-│   ├── predictor/        # LocationCard, SatelliteCard, SettingsCard, ResultsPanel, PassCard, GlobePanel, SkyChart
-│   └── ui/               # 18 Radix-based components (Button, Dialog, Select, etc.)
-├── hooks/
-│   ├── use-tle.ts        # TLE fetching + color palette
-│   └── use-toast.ts      # Toast system
-├── lib/
-│   ├── sat/
-│   │   ├── passes.ts     # Core pass-finding (30s scan → bisection → ternary TCA)
-│   │   ├── tle-store.ts  # Cached live fetch + snapshot fallback
-│   │   ├── tle-snapshot.ts # Bundled TLEs (auto-generated)
-│   │   ├── astro.ts      # Sun elevation, shadow fraction
-│   │   └── types.ts      # Shared types
-│   └── format.ts         # Time/date/azimuth formatting
-├── store/
-│   └── useAppStore.ts    # Zustand: observer, selected sats, params
-└── providers.tsx         # TanStack Query provider
-```
+- Estimate passes for the built-in ISS and Tiangong orbital data
+- Enter latitude and longitude by hand
+- Paste two TLE lines for another satellite
+- Filter by search window, minimum height, and estimated night visibility
+- Draw a basic sky-path chart
+- Remember settings in this browser
 
-## Data Sources
+## Important limits
 
-- **Live TLEs**: https://retlector.eu/{group}/3le (CelesTrak GP data via caching proxy)
-- **Groups**: stations, visual, weather, science, amateur (~1200 satellites)
-- **Fallback**: Bundled snapshot in `src/lib/sat/tle-snapshot.ts` (regenerate with `bun scripts/gen-tle-snapshot.mjs`)
-- **Geocoding**: Open-Meteo API
+This version uses a simple two-body orbit estimate instead of SGP4. It has a small, fixed set of orbital data dated November 2, 2026, does not update satellite information, and does not search for cities. Pass times and visibility labels are approximate and can become less accurate as the orbital data ages. It has no 3D globe and must not be used for safety or operational decisions.
 
-## Pass Algorithm
+The application code is in `index.html` and `server.py`. The server uses only Python's standard library and listens on localhost.
 
-1. **Coarse scan** — 30s steps over prediction window
-2. **AOS/LOS refinement** — 8-iteration bisection on elevation zero-crossing
-3. **TCA (max elevation)** — 34-iteration ternary search
-4. **Visibility** — Sun elevation at observer + satellite shadow fraction (satellite.js)
-   - `visible`: sun < −6° AND satellite sunlit
-   - `twilight`: sun −6°..0° AND sunlit
-   - `daylight`: sun ≥ 0°
-   - `eclipsed`: satellite in shadow
-5. **Adaptive sampling** — ≤600 points per pass for sky chart
+The satellite elements are public data. The original project process report is kept in `OrbitWatch-V2-Process-Report.pdf`.
 
-## Globe Rendering
+## Tags
 
-- **Coordinate system**: Earth-fixed ECEF → Three.js scene (x, z, -y)
-- **Day/night shader**: Dual texture blend with terminator glow + atmospheric rim
-- **Satellites**: Propagated each frame (SGP4), orbit ellipses rigid-rotated by GMST
-- **Ground tracks**: Rebuilt every 60s wall time (±½ period)
-- **Labels**: HTML overlays, occlusion-tested against Earth horizon
-- **Telemetry push**: Throttled ~2 Hz to React (no re-render loop)
-
-## Regenerating TLE Snapshot
-
-```bash
-# Requires pre-downloaded 3LE files at /tmp/ret_{group}.3le
-bun scripts/gen-tle-snapshot.mjs
-```
-
-## Deployment
-
-```bash
-npm run build
-# Output: .next/standalone/ (self-contained Node.js server)
-# Copy .next/standalone + public/ to target
-npm start
-```
-
-Docker example:
-```dockerfile
-FROM node:20-alpine
-WORKDIR /app
-COPY .next/standalone ./
-COPY public ./public
-EXPOSE 3000
-CMD ["node", "server.js"]
-```
-
-## License
-
-MIT — orbital elements from CelesTrak (public domain), satellite.js (MIT)
+`html`, `python`, `satellite`, `astronomy`, `offline`, `orbit-prediction`

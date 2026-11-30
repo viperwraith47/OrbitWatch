@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c1018">
+  <title>OrbitWatch Offline</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c1018;
+      --panel: #141b26;
+      --panel-soft: #101620;
+      --line: #273242;
+      --text: #edf2f7;
+      --muted: #98a5b5;
+      --amber: #f4b740;
+      --green: #73d8a0;
+      --red: #ff827d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at top, #172131 0, var(--bg) 54rem);
+      color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+
+    .page { width: min(1080px, calc(100% - 32px)); margin: 0 auto; }
+    header { border-bottom: 1px solid var(--line); }
+    .top { min-height: 76px; display: flex; align-items: center; gap: 13px; }
+    .mark {
+      width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+      color: #17130a; background: var(--amber); font-size: 21px; font-weight: 800;
+    }
+    h1 { margin: 0; font-size: 19px; line-height: 1.15; }
+    .subtitle { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .mode { margin-left: auto; border: 1px solid #5a4522; border-radius: 999px; padding: 5px 10px; color: #ffd580; background: #382a14; font-size: 11px; }
+
+    main { padding: 28px 0 38px; }
+    .intro { margin: 0 0 20px; }
+    .intro h2 { margin: 0 0 6px; font-size: clamp(23px, 4vw, 31px); letter-spacing: -0.03em; }
+    .intro p { max-width: 700px; margin: 0; color: var(--muted); }
+    .warning {
+      margin-top: 14px; padding: 10px 12px; border-left: 3px solid var(--amber); border-radius: 5px;
+      background: #201b12; color: #dbc9a5; font-size: 12px;
+    }
+
+    .layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 18px; align-items: start; }
+    .panel { border: 1px solid var(--line); border-radius: 13px; background: var(--panel); overflow: hidden; }
+    .panel-head { padding: 15px 17px; border-bottom: 1px solid var(--line); }
+    .panel-head h3 { margin: 0; font-size: 15px; }
+    .panel-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    form { padding: 16px; }
+    .field { margin-bottom: 14px; }
+    label, .label { display: block; margin-bottom: 6px; color: #c6d0dc; font-size: 12px; font-weight: 650; }
+    input, select, textarea {
+      width: 100%; border: 1px solid #344154; border-radius: 7px; padding: 9px 10px;
+      background: #0e141d; color: var(--text); outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--amber); box-shadow: 0 0 0 2px #f4b74022; }
+    input[type="checkbox"] { width: auto; accent-color: var(--amber); }
+    .coordinates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .helper { margin: 6px 0 0; color: #8290a1; font-size: 11px; }
+    .custom-tle { margin: 0 0 14px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-soft); }
+    .custom-tle[hidden] { display: none; }
+    .custom-tle label { margin-top: 9px; }
+    textarea { min-height: 58px; resize: vertical; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .check-row { display: flex; align-items: flex-start; gap: 9px; margin: 4px 0 16px; color: #c6d0dc; font-size: 12px; }
+    .check-row label { margin: 0; font-weight: 500; }
+    .button {
+      width: 100%; border: 0; border-radius: 8px; padding: 10px 13px; background: var(--amber);
+      color: #17130a; font-weight: 750; transition: filter .15s, transform .15s;
+    }
+    .button:hover { filter: brightness(1.08); }
+    .button:active { transform: translateY(1px); }
+    .button:disabled { cursor: wait; opacity: .65; }
+    .status { min-height: 20px; margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+    .status.error { color: var(--red); }
+
+    .results { min-height: 300px; }
+    .result-body { padding: 16px; }
+    .empty { display: grid; min-height: 245px; place-items: center; color: var(--muted); text-align: center; }
+    .empty p { max-width: 310px; margin: 0; }
+    .summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px; }
+    .pill { border: 1px solid var(--line); border-radius: 999px; padding: 4px 9px; color: #c2ccd8; background: var(--panel-soft); font-size: 11px; }
+    .pill.approx { color: #ffd580; border-color: #5a4522; background: #211a10; }
+    .chart-wrap { margin: 0 0 17px; padding: 11px; border: 1px solid var(--line); border-radius: 9px; background: #0e141d; }
+    .chart-title { margin: 0 0 6px; color: #c6d0dc; font-size: 12px; font-weight: 650; }
+    canvas { display: block; width: 100%; height: auto; }
+    .passes { display: grid; gap: 9px; }
+    .pass { padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-soft); }
+    .pass-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+    .pass h4 { margin: 0; font-size: 13px; }
+    .visibility { border-radius: 999px; padding: 3px 8px; background: #1d2a22; color: var(--green); font-size: 10px; font-weight: 700; }
+    .visibility.twilight { background: #292318; color: #f4c66c; }
+    .visibility.daylight, .visibility.eclipsed { background: #252c37; color: #b5c1cf; }
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 9px; }
+    .stat { color: var(--muted); font-size: 10px; }
+    .stat strong { display: block; margin-top: 2px; color: var(--text); font-size: 12px; font-weight: 600; }
+    .no-passes { padding: 17px; border: 1px dashed #39475a; border-radius: 9px; color: var(--muted); text-align: center; font-size: 13px; }
+    footer { padding: 16px 0 24px; border-top: 1px solid var(--line); color: #8290a1; font-size: 11px; }
+    footer p { margin: 3px 0; }
+
+    @media (max-width: 760px) {
+      .page { width: min(100% - 22px, 560px); }
+      main { padding-top: 21px; }
+      .layout { grid-template-columns: 1fr; }
+      .mode { font-size: 10px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="page top">
+      <div class="mark" aria-hidden="true">O</div>
+      <div>
+        <h1>OrbitWatch</h1>
+        <p class="subtitle">Offline satellite pass estimates</p>
+      </div>
+      <span class="mode">No internet required</span>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="intro">
+      <h2>Look up, at the right time.</h2>
+      <p>Choose a satellite and location to estimate when it will cross your sky. Orbital data is built in, so it works without an internet connection.</p>
+      <div class="warning"><strong>Approximate only:</strong> this small offline app uses a basic orbit model, not SGP4. Its pass times and visibility labels can be wrong, especially when the built-in orbital data gets old. Do not use it for safety or operational decisions.</div>
+    </section>
+
+    <div class="layout">
+      <section class="panel" aria-labelledby="settings-title">
+        <div class="panel-head">
+          <h3 id="settings-title">Prediction settings</h3>
+          <p>Enter your location and choose a satellite.</p>
+        </div>
+        <form id="prediction-form">
+          <div class="field">
+            <label for="satellite">Satellite</label>
+            <select id="satellite" name="satellite" required>
+              <option value="">Loading built-in list…</option>
+            </select>
+          </div>
+          <div class="custom-tle" id="custom-tle" hidden>
+            <p class="helper">Paste a current two-line element set to estimate a different satellite. The app still uses its simplified orbit model.</p>
+            <label for="tle-name">Name</label>
+            <input id="tle-name" maxlength="60" value="Custom satellite" autocomplete="off">
+            <label for="tle-line-1">TLE line 1</label>
+            <textarea id="tle-line-1" spellcheck="false" autocomplete="off" placeholder="1 25544U ..."></textarea>
+            <label for="tle-line-2">TLE line 2</label>
+            <textarea id="tle-line-2" spellcheck="false" autocomplete="off" placeholder="2 25544 ..."></textarea>
+          </div>
+
+          <div class="field">
+            <span class="label">Your location</span>
+            <div class="coordinates">
+              <div>
+                <label for="latitude">Latitude</label>
+                <input id="latitude" name="latitude" type="number" min="-90" max="90" step="any" value="40.7128" required>
+              </div>
+              <div>
+                <label for="longitude">Longitude</label>
+                <input id="longitude" name="longitude" type="number" min="-180" max="180" step="any" value="-74.006" required>
+              </div>
+            </div>
+            <p class="helper">Latitude: north is positive. Longitude: east is positive.</p>
+          </div>
+
+          <div class="coordinates">
+            <div class="field">
+              <label for="days">Days ahead</label>
+              <input id="days" name="days" type="number" min="1" max="7" step="1" value="2" required>
+            </div>
+            <div class="field">
+              <label for="min-elevation">Minimum height</label>
+              <input id="min-elevation" name="minElevation" type="number" min="0" max="60" step="1" value="10" required>
+            </div>
+          </div>
+
+          <div class="check-row">
+            <input id="visible-only" name="visibleOnly" type="checkbox">
+            <label for="visible-only">Show only passes estimated to be visible at night</label>
+          </div>
+          <button class="button" id="predict-button" type="submit">Find estimated passes</button>
+          <p class="status" id="status" role="status" aria-live="polite">Ready.</p>
+        </form>
+      </section>
+
+      <section class="panel results" aria-labelledby="results-title">
+        <div class="panel-head">
+          <h3 id="results-title">Pass estimates</h3>
+          <p id="results-subtitle">Run a prediction to see passes.</p>
+        </div>
+        <div class="result-body" id="results">
+          <div class="empty"><p>Choose a satellite, enter your coordinates, then click “Find estimated passes.”</p></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="page">
+      <p>Built-in orbital elements are a frozen sample. This app does not download updated data.</p>
+      <p>Pass times use a basic two-body estimate. Predictions are informational only.</p>
+    </div>
+  </footer>
+
+  <script>
+    const form = document.getElementById("prediction-form");
+    const satelliteSelect = document.getElementById("satellite");
+    const customTle = document.getElementById("custom-tle");
+    const statusText = document.getElementById("status");
+    const predictButton = document.getElementById("predict-button");
+    const results = document.getElementById("results");
+    const resultsSubtitle = document.getElementById("results-subtitle");
+    const settingsKey = "orbitwatch-offline-settings";
+    let lastPasses = [];
+
+    function setStatus(message, isError = false) {
+      statusText.textContent = message;
+      statusText.classList.toggle("error", isError);
+    }
+
+    function loadSettings() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(settingsKey) || "{}");
+        if (saved.latitude !== undefined) document.getElementById("latitude").value = saved.latitude;
+        if (saved.longitude !== undefined) document.getElementById("longitude").value = saved.longitude;
+        if (saved.days !== undefined) document.getElementById("days").value = saved.days;
+        if (saved.minElevation !== undefined) document.getElementById("min-elevation").value = saved.minElevation;
+        if (saved.visibleOnly !== undefined) document.getElementById("visible-only").checked = saved.visibleOnly;
+        if (saved.satellite) satelliteSelect.dataset.saved = saved.satellite;
+      } catch {
+        localStorage.removeItem(settingsKey);
+      }
+    }
+
+    function saveSettings() {
+      const saved = {
+        latitude: document.getElementById("latitude").value,
+        longitude: document.getElementById("longitude").value,
+        days: document.getElementById("days").value,
+        minElevation: document.getElementById("min-elevation").value,
+        visibleOnly: document.getElementById("visible-only").checked,
+        satellite: satelliteSelect.value,
+      };
+      try { localStorage.setItem(settingsKey, JSON.stringify(saved)); } catch { /* storage may be disabled */ }
+    }
+
+    async function loadSatelliteList() {
+      try {
+        const response = await fetch("/api/satellites");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load the built-in list.");
+        satelliteSelect.replaceChildren();
+        for (const satellite of data.satellites) {
+          const option = document.createElement("option");
+          option.value = satellite.id;
+          option.textContent = satellite.name;
+          satelliteSelect.append(option);
+        }
+        const customOption = document.createElement("option");
+        customOption.value = "custom";
+        customOption.textContent = "Custom TLE…";
+        satelliteSelect.append(customOption);
+        if (satelliteSelect.dataset.saved && [...satelliteSelect.options].some((option) => option.value === satelliteSelect.dataset.saved)) {
+          satelliteSelect.value = satelliteSelect.dataset.saved;
+        }
+        customTle.hidden = satelliteSelect.value !== "custom";
+      } catch (error) {
+        satelliteSelect.replaceChildren();
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "Server not available";
+        satelliteSelect.append(option);
+        setStatus(error.message || "Could not load satellites.", true);
+      }
+    }
+
+    function formatTime(milliseconds) {
+      return new Intl.DateTimeFormat(undefined, {
+        weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC", timeZoneName: "short"
+      }).format(new Date(milliseconds));
+    }
+
+    function addStat(parent, label, value) {
+      const item = document.createElement("div");
+      item.className = "stat";
+      const name = document.createElement("span");
+      name.textContent = label;
+      const strong = document.createElement("strong");
+      strong.textContent = value;
+      item.append(name, strong);
+      parent.append(item);
+    }
+
+    function renderPasses(data) {
+      lastPasses = data.passes || [];
+      results.replaceChildren();
+      const summary = document.createElement("div");
+      summary.className = "summary";
+      const items = [
+        `${data.satellite} · ${lastPasses.length} pass${lastPasses.length === 1 ? "" : "es"}`,
+        `${data.windowDays} day${data.windowDays === 1 ? "" : "s"}`,
+        `Minimum ${data.minElevation}°`,
+        "Approximate model",
+      ];
+      for (const text of items) {
+        const pill = document.createElement("span");
+        pill.className = text === "Approximate model" ? "pill approx" : "pill";
+        pill.textContent = text;
+        summary.append(pill);
+      }
+      results.append(summary);
+
+      const chartWrap = document.createElement("div");
+      chartWrap.className = "chart-wrap";
+      const chartTitle = document.createElement("p");
+      chartTitle.className = "chart-title";
+      chartTitle.textContent = "Sky path · north is at the top";
+      const canvas = document.createElement("canvas");
+      canvas.id = "sky-chart";
+      canvas.width = 700;
+      canvas.height = 390;
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", "Estimated satellite path across the sky");
+      chartWrap.append(chartTitle, canvas);
+      results.append(chartWrap);
+      drawSkyChart(lastPasses);
+
+      const list = document.createElement("div");
+      list.className = "passes";
+      if (lastPasses.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "no-passes";
+        empty.textContent = "No passes matched these settings. Try lowering the minimum height or turning off the night-only filter.";
+        list.append(empty);
+      }
+
+      for (const pass of lastPasses) {
+        const card = document.createElement("article");
+        card.className = "pass";
+        const top = document.createElement("div");
+        top.className = "pass-top";
+        const title = document.createElement("h4");
+        title.textContent = formatTime(pass.start);
+        const badge = document.createElement("span");
+        badge.className = `visibility ${pass.visibility}`;
+        badge.textContent = pass.visibilityLabel;
+        top.append(title, badge);
+
+        const stats = document.createElement("div");
+        stats.className = "stats";
+        addStat(stats, "Highest point", `${pass.maxElevation.toFixed(1)}°`);
+        addStat(stats, "At highest point", formatTime(pass.maxTime));
+        addStat(stats, "Duration", `${Math.round(pass.durationSeconds / 60)} min`);
+        addStat(stats, "Starts toward", `${pass.startAzimuth.toFixed(0)}°`);
+        addStat(stats, "Ends toward", `${pass.endAzimuth.toFixed(0)}°`);
+        addStat(stats, "Sun at observer", `${pass.sunElevation.toFixed(1)}°`);
+        card.append(top, stats);
+        list.append(card);
+      }
+      results.append(list);
+      resultsSubtitle.textContent = `Orbital data epoch: ${data.epoch}. Estimates may drift from real satellite positions.`;
+    }
+
+    function drawSkyChart(passes) {
+      const canvas = document.getElementById("sky-chart");
+      if (!canvas) return;
+      const bounds = canvas.getBoundingClientRect();
+      const width = Math.max(300, bounds.width || 700);
+      const height = width * 390 / 700;
+      const scale = window.devicePixelRatio || 1;
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const context = canvas.getContext("2d");
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.clearRect(0, 0, width, height);
+
+      const cx = width / 2;
+      const cy = height / 2 + 5;
+      const radius = Math.min(width * 0.34, height * 0.40);
+      context.lineWidth = 1;
+      context.font = "11px system-ui, sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      for (const elevation of [0, 30, 60]) {
+        const ring = radius * (90 - elevation) / 90;
+        context.beginPath();
+        context.arc(cx, cy, ring, 0, Math.PI * 2);
+        context.strokeStyle = "#344154";
+        context.stroke();
+        if (elevation > 0) {
+          context.fillStyle = "#98a5b5";
+          context.fillText(`${elevation}°`, cx + 5, cy - ring + 10);
+        }
+      }
+      for (let direction = 0; direction < 360; direction += 45) {
+        const angle = direction * Math.PI / 180;
+        const x = cx + radius * Math.sin(angle);
+        const y = cy - radius * Math.cos(angle);
+        context.beginPath();
+        context.moveTo(cx, cy);
+        context.lineTo(x, y);
+        context.strokeStyle = "#222d3a";
+        context.stroke();
+      }
+      const labels = [["N", 0], ["E", 90], ["S", 180], ["W", 270]];
+      context.fillStyle = "#d6dee8";
+      for (const [label, direction] of labels) {
+        const angle = direction * Math.PI / 180;
+        context.fillText(label, cx + (radius + 17) * Math.sin(angle), cy - (radius + 17) * Math.cos(angle));
+      }
+
+      const colors = ["#f4b740", "#77c8ff", "#c39bff", "#73d8a0", "#ff8c78"];
+      passes.forEach((pass, index) => {
+        const points = pass.samples || [];
+        if (points.length < 2) return;
+        context.beginPath();
+        points.forEach((point, pointIndex) => {
+          const angle = point.azimuth * Math.PI / 180;
+          const distance = radius * (90 - Math.max(0, Math.min(90, point.elevation))) / 90;
+          const x = cx + distance * Math.sin(angle);
+          const y = cy - distance * Math.cos(angle);
+          if (pointIndex === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        });
+        context.strokeStyle = colors[index % colors.length];
+        context.lineWidth = 2.5;
+        context.stroke();
+      });
+    }
+
+    satelliteSelect.addEventListener("change", () => {
+      customTle.hidden = satelliteSelect.value !== "custom";
+      saveSettings();
+    });
+
+    form.addEventListener("input", saveSettings);
+    form.addEventListener("change", saveSettings);
+    window.addEventListener("resize", () => drawSkyChart(lastPasses));
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      predictButton.disabled = true;
+      setStatus("Calculating approximate passes…");
+      resultsSubtitle.textContent = "Working with the built-in orbital model…";
+      const body = {
+        satelliteId: satelliteSelect.value,
+        latitude: Number(document.getElementById("latitude").value),
+        longitude: Number(document.getElementById("longitude").value),
+        days: Number(document.getElementById("days").value),
+        minElevation: Number(document.getElementById("min-elevation").value),
+        visibleOnly: document.getElementById("visible-only").checked,
+        tleName: document.getElementById("tle-name").value,
+        tleLine1: document.getElementById("tle-line-1").value.trim(),
+        tleLine2: document.getElementById("tle-line-2").value.trim(),
+      };
+      try {
+        const response = await fetch("/api/passes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Prediction failed.");
+        renderPasses(data);
+        setStatus(`Finished. ${data.passes.length} approximate pass${data.passes.length === 1 ? "" : "es"} found.`);
+        saveSettings();
+      } catch (error) {
+        setStatus(error.message || "Could not calculate passes.", true);
+        results.replaceChildren();
+        const message = document.createElement("div");
+        message.className = "no-passes";
+        message.textContent = error.message || "The local server could not calculate passes.";
+        results.append(message);
+      } finally {
+        predictButton.disabled = false;
+      }
+    });
+
+    loadSettings();
+    loadSatelliteList();
+  </script>
+</body>
+</html>
